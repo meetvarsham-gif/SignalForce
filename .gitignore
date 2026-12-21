@@ -1,0 +1,12 @@
+.venv/
+**/node_modules/
+**/dist/
+**/.aws-sam/
+**/.pytest_cache/
+**/__pycache__/
+*.py[cod]
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.aws/

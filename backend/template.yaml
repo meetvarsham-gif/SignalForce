@@ -1,0 +1,101 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  SignalForce API — FastAPI on AWS Lambda (container image) behind an
+  API Gateway HTTP API. The Random Forest trains on cold start (unchanged ML
+  path). Uploaded CSVs and analysis results are persisted to the existing,
+  pre-created S3 bucket with least-privilege access.
+
+Parameters:
+  DataBucketName:
+    Type: String
+    Default: signalforce-data-110704116882
+    Description: Existing S3 bucket for raw uploads and analysis results (not created by this stack).
+  CorsOrigins:
+    Type: String
+    Default: ""
+    Description: >
+      Comma-separated allowed CORS origins for the API (e.g. the deployed site URL).
+      Empty keeps the application's local-dev defaults.
+  LambdaMemory:
+    Type: Number
+    Default: 2048
+    MinValue: 512
+    MaxValue: 10240
+    Description: >
+      Function memory (MB). Lambda scales vCPU with memory; 2048 MB gives the
+      Random Forest cold-start training enough CPU to stay responsive.
+  LambdaTimeout:
+    Type: Number
+    Default: 60
+    MinValue: 10
+    MaxValue: 900
+    Description: Function timeout (s). Must comfortably exceed cold-start training time.
+
+Globals:
+  Function:
+    Timeout: !Ref LambdaTimeout
+    MemorySize: !Ref LambdaMemory
+
+Resources:
+  SignalForceApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      # CORS is handled inside the FastAPI app (CORSMiddleware), so the HTTP API
+      # passes requests straight through to the function.
+      FailOnWarnings: true
+
+  SignalForceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Architectures:
+        - x86_64
+      Environment:
+        Variables:
+          SIGNALFORCE_S3_BUCKET: !Ref DataBucketName
+          SIGNALFORCE_S3_ENABLED: "1"
+          SIGNALFORCE_CORS_ORIGINS: !Ref CorsOrigins
+      Policies:
+        # Least-privilege: only the actions the app actually performs, scoped to
+        # the one existing bucket. No wildcards, no other services.
+        - Statement:
+            - Sid: SignalForceBucketObjectWrite
+              Effect: Allow
+              Action:
+                - s3:PutObject
+              Resource: !Sub arn:aws:s3:::${DataBucketName}/*
+            - Sid: SignalForceBucketConnectivity
+              Effect: Allow
+              Action:
+                - s3:ListBucket
+              Resource: !Sub arn:aws:s3:::${DataBucketName}
+      Events:
+        ApiRoot:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SignalForceApi
+            Path: /
+            Method: ANY
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SignalForceApi
+            Path: /{proxy+}
+            Method: ANY
+    Metadata:
+      # Points `sam build` at the Dockerfile in this directory.
+      Dockerfile: Dockerfile
+      DockerContext: .
+      DockerTag: signalforce-api
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the SignalForce HTTP API.
+    Value: !Sub https://${SignalForceApi}.execute-api.${AWS::Region}.amazonaws.com
+  FunctionName:
+    Description: Lambda function name.
+    Value: !Ref SignalForceFunction
+  FunctionArn:
+    Description: Lambda function ARN.
+    Value: !GetAtt SignalForceFunction.Arn

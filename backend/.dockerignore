@@ -1,0 +1,13 @@
+# Keep the build context small and the image clean.
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+tests/
+.venv/
+venv/
+*.md
+.git/
+.gitignore
+.aws-sam/
+samconfig.toml
