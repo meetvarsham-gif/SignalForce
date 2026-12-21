@@ -153,7 +153,6 @@ export class ApiError extends Error {
   }
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
