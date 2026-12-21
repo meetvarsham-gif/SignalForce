@@ -153,10 +153,11 @@ export class ApiError extends Error {
   }
 }
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
-    res = await fetch(path, init)
+    res = await fetch(`https://buamtj53tk.execute-api.ap-south-1.amazonaws.com${path}`, init)
   } catch {
     throw new ApiError('Cannot reach the API. Is the backend running on 127.0.0.1:8000?', 0)
   }
